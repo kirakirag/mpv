@@ -29,11 +29,7 @@ class View: NSView, CALayerDelegate {
     override var acceptsFirstResponder: Bool { return true }
 
     override var isOpaque: Bool {
-        if let metalLayer = layer as? CAMetalLayer {
-            return metalLayer.isOpaque
-        }
-
-        return true
+        return (layer as? CAMetalLayer)?.isOpaque ?? true
     }
 
     init(frame: NSRect, common com: Common) {
@@ -131,37 +127,27 @@ class View: NSView, CALayerDelegate {
         signalMouseMovement(event)
     }
 
-    override func mouseDown(with event: NSEvent) {
+    private func buttonDown(_ event: NSEvent) {
         hasMouseDown = event.clickCount <= 1
         input?.processMouse(event: event)
+    }
+
+    private func buttonUp(_ event: NSEvent, stopMoving: Bool = false) {
+        hasMouseDown = false
+        if stopMoving { common.window?.isMoving = false }
+        input?.processMouse(event: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        buttonDown(event)
         lastMouseDownEvent = event
     }
 
-    override func mouseUp(with event: NSEvent) {
-        hasMouseDown = false
-        common.window?.isMoving = false
-        input?.processMouse(event: event)
-    }
-
-    override func rightMouseDown(with event: NSEvent) {
-        hasMouseDown = event.clickCount <= 1
-        input?.processMouse(event: event)
-    }
-
-    override func rightMouseUp(with event: NSEvent) {
-        hasMouseDown = false
-        input?.processMouse(event: event)
-    }
-
-    override func otherMouseDown(with event: NSEvent) {
-        hasMouseDown = event.clickCount <= 1
-        input?.processMouse(event: event)
-    }
-
-    override func otherMouseUp(with event: NSEvent) {
-        hasMouseDown = false
-        input?.processMouse(event: event)
-    }
+    override func mouseUp(with event: NSEvent) { buttonUp(event, stopMoving: true) }
+    override func rightMouseDown(with event: NSEvent) { buttonDown(event) }
+    override func rightMouseUp(with event: NSEvent) { buttonUp(event) }
+    override func otherMouseDown(with event: NSEvent) { buttonDown(event) }
+    override func otherMouseUp(with event: NSEvent) { buttonUp(event) }
 
     override func magnify(with event: NSEvent) {
         common.window?.isAnimating = event.phase != .ended
@@ -170,13 +156,10 @@ class View: NSView, CALayerDelegate {
     }
 
     func signalMouseMovement(_ event: NSEvent) {
-        var point = convert(event.locationInWindow, from: nil)
-        point = convertToBacking(point)
+        guard common.window?.isMoving != true else { return }
+        var point = convertToBacking(convert(event.locationInWindow, from: nil))
         point.y = -point.y
-
-        if !(common.window?.isMoving ?? false) {
-            input?.setMouse(position: point)
-        }
+        input?.setMouse(position: point)
     }
 
     override func scrollWheel(with event: NSEvent) {

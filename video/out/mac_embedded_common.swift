@@ -60,19 +60,21 @@ class EmbeddedCommon: MacCommon {
         if input?.mouseEnabled() ?? true { super.setCursorVisibility(visible) }
     }
 
-    func updateHostState() {
-        guard let view = self.view else { return }
+    @discardableResult
+    private func updateHostState() -> HostState {
+        guard let view = self.view else { return hostLock.withLock { hostState } }
+        let window = view.window
         let state = HostState(
             size: view.convertToBacking(view.bounds).size,
-            screen: view.window?.screen,
-            isVisible: view.window?.occlusionState.contains(.visible) ?? false && !view.isHiddenOrHasHiddenAncestor
+            screen: window?.screen,
+            isVisible: window?.occlusionState.contains(.visible) == true && !view.isHiddenOrHasHiddenAncestor
         )
         hostLock.withLock { hostState = state }
+        return state
     }
 
     override func windowDidResize() {
-        updateHostState()
-        if hostLock.withLock({ hostState.hasSize }) { super.windowDidResize() }
+        if updateHostState().hasSize { super.windowDidResize() }
     }
 
     override func windowDidChangeScreen() {
